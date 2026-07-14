@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>長息くん</title>
+<style>
+  :root{
+    --paper:#faf6ee;
+    --paper-deep:#f1e9d8;
+    --ink:#3a3226;
+    --ink-soft:#6b6252;
+    --accent:#a3583e;
+    --accent-soft:#c98a68;
+    --good:#7a9b6e;
+    --mid:#c9a24a;
+    --low:#b3684f;
+    --line:#e3d8c2;
+    --shadow: 0 2px 10px rgba(90,70,40,0.08);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    font-family:"Hiragino Mincho ProN","Hiragino Sans","Yu Gothic",sans-serif;
+    background: radial-gradient(circle at 50% 0%, var(--paper-deep), var(--paper) 60%);
+    color:var(--ink);
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+  }
+  #app{
+    flex:1;
+    max-width:480px;
+    width:100%;
+    margin:0 auto;
+    padding:24px 20px 90px;
+    display:flex;
+    flex-direction:column;
+  }
+  header.top{
+    text-align:center;
+    margin-bottom:18px;
+  }
+  header.top h1{
+    font-size:1.5rem;
+    margin:0;
+    letter-spacing:0.15em;
+    font-weight:600;
+  }
+  header.top p{
+    margin:4px 0 0;
+    font-size:0.78rem;
+    color:var(--ink-soft);
+    letter-spacing:0.1em;
+  }
+  .view{display:none;}
+  .view.active{display:block; animation:fadeIn .35s ease;}
+  @keyframes fadeIn{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);}}
+
+  .card{
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:20px;
+    box-shadow:var(--shadow);
+    margin-bottom:16px;
+  }
+
+  /* ホーム */
+  .streak{
+    text-align:center;
+    padding:8px 0 16px;
+  }
+  .streak .num{
+    font-size:2.6rem;
+    font-weight:700;
+    color:var(--accent);
+    line-height:1;
+  }
+  .streak .label{
+    font-size:0.75rem;
+    color:var(--ink-soft);
+    margin-top:4px;
+  }
+  .today-status{
+    text-align:center;
+    font-size:0.9rem;
+    color:var(--ink-soft);
+    margin-bottom:14px;
+    line-height:1.6;
+  }
+  .today-status .done{color:var(--good); font-weight:600;}
+
+  button{
+    font-family:inherit;
+    cursor:pointer;
+    border:none;
+  }
+  .btn-main{
+    display:block;
+    width:100%;
+    padding:16px;
+    border-radius:50px;
+    background:var(--accent);
+    color:#fff;
+    font-size:1.05rem;
+    letter-spacing:0.08em;
+    font-weight:600;
+    box-shadow:0 4px 14px rgba(163,88,62,0.3);
+    transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .btn-main:active{transform:scale(0.97);}
+  .btn-main.secondary{
+    background:#fff;
+    color:var(--accent);
+    border:1.5px solid var(--accent-soft);
+    box-shadow:none;
+  }
+  .btn-ghost{
+    background:transparent;
+    color:var(--ink-soft);
+    font-size:0.85rem;
+    padding:10px;
+    width:100%;
+    text-decoration:underline;
+    text-underline-offset:3px;
+  }
+
+  /* 呼吸ビュー */
+  .breath-stage{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    min-height:70vh;
+  }
+  .breath-circle-wrap{
+    position:relative;
+    width:240px;
+    height:240px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    margin-bottom:28px;
+  }
+  .breath-ring{
+    position:absolute;
+    inset:0;
+    border-radius:50%;
+    border:1.5px solid var(--line);
+  }
+  .breath-circle{
+    width:120px;
+    height:120px;
+    border-radius:50%;
+    background: radial-gradient(circle at 35% 30%, var(--accent-soft), var(--accent));
+    box-shadow:0 0 40px rgba(163,88,62,0.25);
+    transition: transform 4s ease-in-out;
+  }
+  .breath-word{
+    font-size:1.3rem;
+    letter-spacing:0.2em;
+    font-weight:600;
+    color:var(--accent);
+    margin-bottom:6px;
+    min-height:1.6em;
+  }
+  .breath-timer{
+    font-size:0.95rem;
+    color:var(--ink-soft);
+    margin-bottom:26px;
+    font-variant-numeric:tabular-nums;
+  }
+  .breath-controls{
+    display:flex;
+    gap:12px;
+    width:100%;
+  }
+  .breath-controls button{flex:1;}
+
+  /* ログ入力 */
+  .rating-row{
+    display:flex;
+    justify-content:space-between;
+    gap:8px;
+    margin:14px 0 18px;
+  }
+  .rating-btn{
+    flex:1;
+    background:var(--paper);
+    border:2px solid transparent;
+    border-radius:14px;
+    padding:12px 4px;
+    text-align:center;
+    font-size:1.6rem;
+    transition:all .15s ease;
+  }
+  .rating-btn .r-label{
+    display:block;
+    font-size:0.62rem;
+    color:var(--ink-soft);
+    margin-top:2px;
+  }
+  .rating-btn.selected{
+    border-color:var(--accent);
+    background:#fff;
+    transform:translateY(-2px);
+  }
+  textarea, input[type=text]{
+    width:100%;
+    font-family:inherit;
+    font-size:0.95rem;
+    padding:12px 14px;
+    border:1px solid var(--line);
+    border-radius:10px;
+    background:var(--paper);
+    resize:none;
+    color:var(--ink);
+  }
+  label.field-label{
+    display:block;
+    font-size:0.78rem;
+    color:var(--ink-soft);
+    margin-bottom:6px;
+    letter-spacing:0.05em;
+  }
+
+  /* 履歴 */
+  .cal-header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:12px;
+  }
+  .cal-header button{
+    background:var(--paper);
+    border-radius:8px;
+    padding:6px 12px;
+    color:var(--ink);
+    font-size:0.9rem;
+  }
+  .cal-title{font-weight:600; letter-spacing:0.05em;}
+  .cal-grid{
+    display:grid;
+    grid-template-columns:repeat(7,1fr);
+    gap:4px;
+    text-align:center;
+  }
+  .cal-grid .dow{
+    font-size:0.68rem;
+    color:var(--ink-soft);
+    padding-bottom:4px;
+  }
+  .cal-day{
+    aspect-ratio:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    border-radius:8px;
+    font-size:0.75rem;
+    color:var(--ink-soft);
+    position:relative;
+  }
+  .cal-day.empty{visibility:hidden;}
+  .cal-day .dot{
+    width:7px;height:7px;border-radius:50%;
+    margin-top:2px;
+  }
+  .cal-day.today{outline:1.5px solid var(--accent);}
+  .cal-day.has-log{cursor:pointer;}
+  .cal-day.has-log:hover{background:var(--paper);}
+
+  .day-detail{
+    margin-top:14px;
+    padding-top:14px;
+    border-top:1px dashed var(--line);
+    font-size:0.88rem;
+    color:var(--ink);
+    line-height:1.7;
+  }
+
+  /* 土用 */
+  .doyo-item{
+    margin-bottom:12px;
+    border:1px solid var(--line);
+    border-radius:14px;
+    overflow:hidden;
+  }
+  .doyo-item summary{
+    padding:14px 16px;
+    cursor:pointer;
+    list-style:none;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    background:var(--paper);
+    font-weight:600;
+    font-size:0.92rem;
+  }
+  .doyo-item summary::-webkit-details-marker{display:none;}
+  .doyo-item summary .dates{
+    font-weight:400;
+    font-size:0.72rem;
+    color:var(--ink-soft);
+  }
+  .doyo-item .body{
+    padding:16px;
+    font-size:0.88rem;
+    line-height:1.85;
+    color:var(--ink);
+  }
+  .doyo-item .body .stats{
+    display:flex;
+    gap:14px;
+    margin-bottom:10px;
+    font-size:0.75rem;
+    color:var(--ink-soft);
+  }
+  .badge-current{
+    background:var(--accent);
+    color:#fff;
+    font-size:0.65rem;
+    padding:2px 8px;
+    border-radius:20px;
+    margin-left:6px;
+  }
+
+  /* 設定 */
+  .setting-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:12px 0;
+    border-bottom:1px solid var(--line);
+    font-size:0.9rem;
+  }
+  .setting-row:last-child{border-bottom:none;}
+  .setting-row select, .setting-row input[type=number]{
+    font-family:inherit;
+    font-size:0.9rem;
+    padding:6px 10px;
+    border:1px solid var(--line);
+    border-radius:8px;
+    background:var(--paper);
+    width:90px;
+  }
+  .toggle{
+    position:relative;
+    width:44px;height:24px;
+    background:var(--line);
+    border-radius:20px;
+    transition:background .2s;
+  }
+  .toggle::after{
+    content:'';
+    position:absolute;
+    top:2px;left:2px;
+    width:20px;height:20px;
+    background:#fff;
+    border-radius:50%;
+    transition:transform .2s;
+    box-shadow:0 1px 3px rgba(0,0,0,0.2);
+  }
+  .toggle.on{background:var(--accent);}
+  .toggle.on::after{transform:translateX(20px);}
+
+  h2.section-title{
+    font-size:1rem;
+    margin:0 0 14px;
+    letter-spacing:0.08em;
+    color:var(--ink);
+  }
+  p.hint{
+    font-size:0.78rem;
+    color:var(--ink-soft);
+    line-height:1.7;
+    margin:0 0 14px;
+  }
+
+  nav.tabbar{
+    position:fixed;
+    bottom:0; left:0; right:0;
+    background:#fff;
+    border-top:1px solid var(--line);
+    display:flex;
+    padding:6px 0 max(6px, env(safe-area-inset-bottom));
+    z-index:10;
+  }
+  nav.tabbar button{
+    flex:1;
+    background:none;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:2px;
+    padding:8px 0 4px;
+    color:var(--ink-soft);
+    font-size:0.65rem;
+  }
+  nav.tabbar button .icon{font-size:1.25rem;}
+  nav.tabbar button.active{color:var(--accent);}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header class="top">
+    <h1>長息くん</h1>
+    <p>長生きは長息</p>
+  </header>
+
+  <!-- ホーム -->
+  <section class="view active" id="view-home">
+    <div class="card">
+      <div class="streak">
+        <div class="num" id="streak-num">0</div>
+        <div class="label">日連続</div>
+      </div>
+      <div class="today-status" id="today-status">今日はまだ呼吸を整えていません</div>
+      <button class="btn-main" id="btn-start-breath">呼吸をはじめる</button>
+    </div>
+    <div class="card" id="recent-card" style="display:none;">
+      <h2 class="section-title">最近の記録</h2>
+      <div id="recent-list" style="font-size:0.85rem; line-height:2; color:var(--ink-soft);"></div>
+    </div>
+  </section>
+
+  <!-- 呼吸タイマー -->
+  <section class="view" id="view-breath">
+    <div class="breath-stage">
+      <div class="breath-word" id="breath-word">はじめましょう</div>
+      <div class="breath-circle-wrap">
+        <div class="breath-ring"></div>
+        <div class="breath-circle" id="breath-circle"></div>
+      </div>
+      <div class="breath-timer" id="breath-timer">03:00</div>
+      <div class="breath-controls">
+        <button class="btn-main secondary" id="btn-breath-cancel">やめる</button>
+        <button class="btn-main" id="btn-breath-toggle">はじめる</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ログ入力 -->
+  <section class="view" id="view-log">
+    <div class="card">
+      <h2 class="section-title">今日のひとこと体調ログ</h2>
+      <label class="field-label">今のコンディションは？</label>
+      <div class="rating-row" id="rating-row">
+        <button class="rating-btn" data-v="5">😄<span class="r-label">絶好調</span></button>
+        <button class="rating-btn" data-v="4">🙂<span class="r-label">良い</span></button>
+        <button class="rating-btn" data-v="3">😐<span class="r-label">普通</span></button>
+        <button class="rating-btn" data-v="2">😕<span class="r-label">いまいち</span></button>
+        <button class="rating-btn" data-v="1">😣<span class="r-label">不調</span></button>
+      </div>
+      <label class="field-label">ひとこと（任意）</label>
+      <input type="text" id="log-comment" maxlength="60" placeholder="例：肩が軽い、よく眠れた など">
+      <button class="btn-main" id="btn-save-log" style="margin-top:18px;">記録する</button>
+      <button class="btn-ghost" id="btn-skip-log">記録せずホームへ</button>
+    </div>
+  </section>
+
+  <!-- 履歴 -->
+  <section class="view" id="view-history">
+    <div class="card">
+      <div class="cal-header">
+        <button id="cal-prev">＜</button>
+        <div class="cal-title" id="cal-title"></div>
+        <button id="cal-next">＞</button>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+      <div class="day-detail" id="day-detail" style="display:none;"></div>
+    </div>
+  </section>
+
+  <!-- 土用振り返り -->
+  <section class="view" id="view-doyo">
+    <div class="card">
+      <h2 class="section-title">土用の振り返り</h2>
+      <p class="hint">冬・春・夏・秋、それぞれの土用の期間（約18日間）ごとに、記録から自動で振り返り文を作ります。Claudeなど外部AIへの通信は行わず、すべて手元のデータから生成しています。</p>
+      <div id="doyo-list"></div>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section class="view" id="view-settings">
+    <div class="card">
+      <h2 class="section-title">呼吸の設定</h2>
+      <div class="setting-row">
+        <span>合計時間</span>
+        <select id="set-duration">
+          <option value="120">2分</option>
+          <option value="180" selected>3分</option>
+          <option value="300">5分</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <span>呼吸の型</span>
+        <select id="set-pattern">
+          <option value="4-4-6">吸う4・止め4・吐く6（鎮静）</option>
+          <option value="4-7-8">吸う4・止め7・吐く8（深い鎮静）</option>
+          <option value="4-4-4">吸う4・止め4・吐く4（均等）</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <span>開始・終了の鐘の音</span>
+        <div class="toggle on" id="set-sound"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2 class="section-title">データ</h2>
+      <p class="hint">記録はこの端末のブラウザ内（localStorage）だけに保存され、どこにも送信されません。</p>
+      <button class="btn-main secondary" id="btn-export">記録をエクスポート（.json）</button>
+    </div>
+  </section>
+
+  <nav class="tabbar">
+    <button data-view="home" class="active"><span class="icon">⛩</span>ホーム</button>
+    <button data-view="history"><span class="icon">📖</span>記録</button>
+    <button data-view="doyo"><span class="icon">🌾</span>土用</button>
+    <button data-view="settings"><span class="icon">⚙</span>設定</button>
+  </nav>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const LS_LOGS = "nagaiki_logs";
+  const LS_SETTINGS = "nagaiki_settings";
+
+  const defaultSettings = { duration: 180, pattern: "4-4-6", sound: true };
+
+  function loadLogs(){
+    try{ return JSON.parse(localStorage.getItem(LS_LOGS)) || []; }catch(e){ return []; }
+  }
+  function saveLogs(logs){ localStorage.setItem(LS_LOGS, JSON.stringify(logs)); }
+  function loadSettings(){
+    try{ return Object.assign({}, defaultSettings, JSON.parse(localStorage.getItem(LS_SETTINGS)) || {}); }
+    catch(e){ return Object.assign({}, defaultSettings); }
+  }
+  function saveSettings(s){ localStorage.setItem(LS_SETTINGS, JSON.stringify(s)); }
+
+  function todayStr(d){
+    d = d || new Date();
+    const y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,'0'), day = String(d.getDate()).padStart(2,'0');
+    return `${y}-${m}-${day}`;
+  }
+  function parseDate(s){
+    const [y,m,d] = s.split('-').map(Number);
+    return new Date(y, m-1, d);
+  }
+  function dateDiffDays(a,b){
+    return Math.round((parseDate(a) - parseDate(b)) / 86400000);
+  }
+
+  let settings = loadSettings();
+  let logs = loadLogs();
+
+  // ---------- 画面切り替え ----------
+  const views = document.querySelectorAll('.view');
+  const tabBtns = document.querySelectorAll('nav.tabbar button');
+  function showView(name){
+    views.forEach(v => v.classList.toggle('active', v.id === 'view-'+name));
+    tabBtns.forEach(b => b.classList.toggle('active', b.dataset.view === name));
+    if(name === 'home') renderHome();
+    if(name === 'history') renderCalendar();
+    if(name === 'doyo') renderDoyo();
+    if(name === 'settings') renderSettings();
+  }
+  tabBtns.forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
+
+  // ---------- ホーム ----------
+  function computeStreak(){
+    const dates = new Set(logs.map(l => l.date));
+    let streak = 0;
+    let cursor = new Date();
+    // 今日記録がまだなくても、昨日まで連続していればカウントは維持（今日を促すのみ）
+    if(!dates.has(todayStr(cursor))){
+      cursor.setDate(cursor.getDate()-1);
+    }
+    while(dates.has(todayStr(cursor))){
+      streak++;
+      cursor.setDate(cursor.getDate()-1);
+    }
+    return streak;
+  }
+
+  function renderHome(){
+    document.getElementById('streak-num').textContent = computeStreak();
+    const doneToday = logs.some(l => l.date === todayStr());
+    const statusEl = document.getElementById('today-status');
+    if(doneToday){
+      statusEl.innerHTML = '<span class="done">✓ 今日はもう呼吸を整えました</span>';
+    }else{
+      statusEl.textContent = '朝のお参りのあとに、3分だけ呼吸を整えましょう';
+    }
+    const recentCard = document.getElementById('recent-card');
+    const recentList = document.getElementById('recent-list');
+    const recent = [...logs].sort((a,b)=> b.date.localeCompare(a.date)).slice(0,5);
+    if(recent.length){
+      recentCard.style.display = 'block';
+      const emojiMap = {5:'😄',4:'🙂',3:'😐',2:'😕',1:'😣'};
+      recentList.innerHTML = recent.map(l => {
+        const md = l.date.slice(5).replace('-', '/');
+        return `<div>${md}　${emojiMap[l.rating]||''}　${l.comment ? l.comment : ''}</div>`;
+      }).join('');
+    }else{
+      recentCard.style.display = 'none';
+    }
+  }
+
+  document.getElementById('btn-start-breath').addEventListener('click', () => {
+    showView('breath');
+    resetBreathUI();
+  });
+
+  // ---------- 呼吸タイマー ----------
+  const breathWordEl = document.getElementById('breath-word');
+  const breathCircleEl = document.getElementById('breath-circle');
+  const breathTimerEl = document.getElementById('breath-timer');
+  const btnToggle = document.getElementById('btn-breath-toggle');
+  const btnCancel = document.getElementById('btn-breath-cancel');
+
+  let breathState = { running:false, phaseTimer:null, totalTimer:null, remaining:0, phaseIdx:0 };
+  let audioCtx = null;
+
+  function getAudioCtx(){
+    if(!audioCtx){
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    return audioCtx;
+  }
+  function playChime(freq){
+    if(!settings.sound) return;
+    try{
+      const ctx = getAudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq || 528;
+      gain.gain.setValueAtTime(0, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.15, ctx.currentTime + 0.15);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 2.2);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 2.3);
+    }catch(e){ /* 音が鳴らせない環境は無視 */ }
+  }
+
+  function resetBreathUI(){
+    breathState.running = false;
+    breathWordEl.textContent = 'はじめましょう';
+    breathCircleEl.style.transform = 'scale(1)';
+    breathCircleEl.style.transitionDuration = '4s';
+    breathTimerEl.textContent = formatTime(settings.duration);
+    btnToggle.textContent = 'はじめる';
+    clearTimeout(breathState.phaseTimer);
+    clearInterval(breathState.totalTimer);
+  }
+  function formatTime(sec){
+    const m = Math.floor(sec/60), s = sec%60;
+    return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  }
+
+  function parsePattern(){
+    return settings.pattern.split('-').map(Number); // [吸,止,吐]
+  }
+
+  function runBreathCycle(){
+    if(!breathState.running) return;
+    const [inh, hold, exh] = parsePattern();
+    const steps = [
+      {label:'吸って', dur:inh, scale:1.5},
+      {label:'止めて', dur:hold, scale:1.5},
+      {label:'吐いて', dur:exh, scale:1}
+    ].filter(s => s.dur > 0);
+
+    let i = 0;
+    function step(){
+      if(!breathState.running) return;
+      const s = steps[i % steps.length];
+      breathWordEl.textContent = s.label;
+      breathCircleEl.style.transitionDuration = s.dur + 's';
+      breathCircleEl.style.transform = `scale(${s.scale})`;
+      i++;
+      breathState.phaseTimer = setTimeout(step, s.dur * 1000);
+    }
+    step();
+  }
+
+  btnToggle.addEventListener('click', () => {
+    if(breathState.running){
+      // 一時停止
+      breathState.running = false;
+      btnToggle.textContent = 'つづける';
+      clearTimeout(breathState.phaseTimer);
+      clearInterval(breathState.totalTimer);
+      return;
+    }
+    if(breathState.remaining <= 0) breathState.remaining = settings.duration;
+    breathState.running = true;
+    btnToggle.textContent = '一時停止';
+    playChime(528);
+    runBreathCycle();
+    breathState.totalTimer = setInterval(() => {
+      breathState.remaining--;
+      breathTimerEl.textContent = formatTime(Math.max(0, breathState.remaining));
+      if(breathState.remaining <= 0){
+        clearInterval(breathState.totalTimer);
+        clearTimeout(breathState.phaseTimer);
+        breathState.running = false;
+        playChime(660);
+        breathWordEl.textContent = 'おつかれさまでした';
+        breathCircleEl.style.transitionDuration = '2s';
+        breathCircleEl.style.transform = 'scale(1)';
+        setTimeout(() => { goToLog(); }, 1200);
+      }
+    }, 1000);
+  });
+
+  btnCancel.addEventListener('click', () => {
+    resetBreathUI();
+    breathState.remaining = 0;
+    showView('home');
+  });
+
+  function goToLog(){
+    resetBreathUI();
+    breathState.remaining = 0;
+    selectedRating = null;
+    document.querySelectorAll('.rating-btn').forEach(b => b.classList.remove('selected'));
+    document.getElementById('log-comment').value = '';
+    showView('log');
+  }
+
+  // ---------- ログ入力 ----------
+  let selectedRating = null;
+  document.querySelectorAll('.rating-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.rating-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      selectedRating = Number(btn.dataset.v);
+    });
+  });
+
+  document.getElementById('btn-save-log').addEventListener('click', () => {
+    const date = todayStr();
+    const comment = document.getElementById('log-comment').value.trim();
+    const rating = selectedRating || 3;
+    const existingIdx = logs.findIndex(l => l.date === date);
+    const entry = { date, rating, comment, ts: Date.now() };
+    if(existingIdx >= 0) logs[existingIdx] = entry; else logs.push(entry);
+    saveLogs(logs);
+    showView('home');
+  });
+  document.getElementById('btn-skip-log').addEventListener('click', () => {
+    showView('home');
+  });
+
+  // ---------- 履歴カレンダー ----------
+  let calYear, calMonth; // calMonth: 0-11
+  (function initCal(){
+    const now = new Date();
+    calYear = now.getFullYear();
+    calMonth = now.getMonth();
+  })();
+
+  const ratingColor = {5:'#7a9b6e',4:'#9db98a',3:'#c9a24a',2:'#c98a68',1:'#b3684f'};
+
+  function renderCalendar(){
+    document.getElementById('day-detail').style.display = 'none';
+    const title = document.getElementById('cal-title');
+    title.textContent = `${calYear}年 ${calMonth+1}月`;
+    const grid = document.getElementById('cal-grid');
+    grid.innerHTML = '';
+    ['日','月','火','水','木','金','土'].forEach(d => {
+      const el = document.createElement('div');
+      el.className = 'dow';
+      el.textContent = d;
+      grid.appendChild(el);
+    });
+    const firstDow = new Date(calYear, calMonth, 1).getDay();
+    const daysInMonth = new Date(calYear, calMonth+1, 0).getDate();
+    const logMap = {};
+    logs.forEach(l => logMap[l.date] = l);
+    const today = todayStr();
+
+    for(let i=0;i<firstDow;i++){
+      const el = document.createElement('div');
+      el.className = 'cal-day empty';
+      grid.appendChild(el);
+    }
+    for(let d=1; d<=daysInMonth; d++){
+      const dateStr = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const el = document.createElement('div');
+      el.className = 'cal-day';
+      if(dateStr === today) el.classList.add('today');
+      const log = logMap[dateStr];
+      let dot = '';
+      if(log){
+        el.classList.add('has-log');
+        dot = `<span class="dot" style="background:${ratingColor[log.rating]}"></span>`;
+        el.addEventListener('click', () => showDayDetail(dateStr, log));
+      }
+      el.innerHTML = `<span>${d}</span>${dot}`;
+      grid.appendChild(el);
+    }
+  }
+  function showDayDetail(dateStr, log){
+    const emojiMap = {5:'😄 絶好調',4:'🙂 良い',3:'😐 普通',2:'😕 いまいち',1:'😣 不調'};
+    const detail = document.getElementById('day-detail');
+    detail.style.display = 'block';
+    detail.innerHTML = `<strong>${dateStr}</strong><br>${emojiMap[log.rating]}${log.comment ? '　「'+escapeHtml(log.comment)+'」' : ''}`;
+  }
+  function escapeHtml(s){
+    return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  document.getElementById('cal-prev').addEventListener('click', () => {
+    calMonth--; if(calMonth<0){calMonth=11; calYear--;}
+    renderCalendar();
+  });
+  document.getElementById('cal-next').addEventListener('click', () => {
+    calMonth++; if(calMonth>11){calMonth=0; calYear++;}
+    renderCalendar();
+  });
+
+  // ---------- 土用の期間定義（簡易・年ごとの近似日付） ----------
+  // 正確な二十四節気計算は行わず、一般的に知られる目安の範囲を採用しています。
+  function doyoRangesForYear(year){
+    return [
+      { name:'冬土用', start:new Date(year,0,17),  end:new Date(year,1,3)  },
+      { name:'春土用', start:new Date(year,3,17),  end:new Date(year,4,4)  },
+      { name:'夏土用', start:new Date(year,6,19),  end:new Date(year,7,6)  },
+      { name:'秋土用', start:new Date(year,9,20),  end:new Date(year,10,6) },
+    ];
+  }
+  function allDoyoPeriods(){
+    const now = new Date();
+    const years = [now.getFullYear()-1, now.getFullYear()];
+    let periods = [];
+    years.forEach(y => periods = periods.concat(doyoRangesForYear(y)));
+    periods.sort((a,b)=> a.start - b.start);
+    // 今日を含む/過去の期間のみ（未来の期間は表示しない）
+    return periods.filter(p => p.start <= now);
+  }
+
+  const goodWords = ['元気','スッキリ','すっきり','軽い','快調','ぐっすり','整っ','良かった','よかった','はかどっ'];
+  const tiredWords = ['疲れ','だる','重い','痛','しんど','眠い','眠かっ','ぼーっ','風邪'];
+
+  function fmtMD(d){ return `${d.getMonth()+1}/${d.getDate()}`; }
+  function fmtYMD(d){ return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`; }
+
+  function generateDoyoReflection(period, periodLogs, prevAvg){
+    const totalDays = Math.round((period.end - period.start)/86400000) + 1;
+    const loggedDays = periodLogs.length;
+    if(loggedDays === 0){
+      return { statsLine:`記録なし（全${totalDays}日間）`, text:'この期間は記録がありませんでした。次の土用に向けて、また朝のひとときから整えていきましょう。' };
+    }
+    const avg = periodLogs.reduce((s,l)=>s+l.rating,0) / loggedDays;
+    const sorted = [...periodLogs].sort((a,b)=> a.date.localeCompare(b.date));
+    const mid = Math.floor(sorted.length/2);
+    const firstHalf = sorted.slice(0, mid || 1);
+    const secondHalf = sorted.slice(mid || 1);
+    const firstAvg = firstHalf.reduce((s,l)=>s+l.rating,0) / firstHalf.length;
+    const secondAvg = secondHalf.length ? secondHalf.reduce((s,l)=>s+l.rating,0) / secondHalf.length : firstAvg;
+    const diff = secondAvg - firstAvg;
+    let trendText;
+    if(sorted.length < 3){
+      trendText = '記録日数がまだ少なめですが、続けていくと傾向が見えてきます';
+    }else if(diff > 0.4) trendText = '前半より後半にかけて調子が上向いていきました';
+    else if(diff < -0.4) trendText = '前半に比べて後半はやや調子を崩しがちでした';
+    else trendText = '期間を通して安定したコンディションでした';
+
+    let goodCount=0, tiredCount=0;
+    periodLogs.forEach(l=>{
+      const c = l.comment || '';
+      if(goodWords.some(w=>c.includes(w))) goodCount++;
+      if(tiredWords.some(w=>c.includes(w))) tiredCount++;
+    });
+    let wordText = '';
+    if(goodCount || tiredCount){
+      if(goodCount > tiredCount) wordText = '「元気」「スッキリ」など前向きな言葉が多く記録されていました。';
+      else if(tiredCount > goodCount) wordText = '「疲れ」「だるい」など、身体からのサインを伝える言葉が目立ちました。';
+      else wordText = '好調・不調どちらの声も半々くらいの期間でした。';
+    }
+
+    const best = [...periodLogs].sort((a,b)=> b.rating - a.rating)[0];
+    const worst = [...periodLogs].sort((a,b)=> a.rating - b.rating)[0];
+    let episodeText = '';
+    if(best && best.comment && best.rating >= 4){
+      episodeText += `${best.date.slice(5).replace('-','/')}の「${best.comment}」が特に良い日として記録に残っています。`;
+    }
+    if(worst && worst.comment && worst.rating <= 2){
+      episodeText += `${worst.date.slice(5).replace('-','/')}の「${worst.comment}」からは、そのときの負荷も感じ取れます。`;
+    }
+
+    let compareText = '';
+    if(prevAvg != null){
+      const d = avg - prevAvg;
+      if(d > 0.3) compareText = '前の土用と比べると、全体的にコンディションは上向いています。';
+      else if(d < -0.3) compareText = '前の土用と比べると、今回はやや疲れが出やすい期間だったようです。';
+      else compareText = '前の土用と比べても、大きな変化はなく安定しています。';
+    }
+
+    const rateText = avg >= 4 ? '高め' : (avg >= 2.5 ? '真ん中あたり' : '低め');
+
+    const text = `${fmtYMD(period.start)}〜${fmtMD(period.end)}の${period.name}は、${totalDays}日中${loggedDays}日、呼吸を整える時間を持てました。平均コンディションは5段階中${avg.toFixed(1)}（${rateText}）で、${trendText}。${wordText}${episodeText}${compareText} 次の土用に向けて、今のペースを大切に。`;
+
+    return { statsLine:`記録${loggedDays}/${totalDays}日・平均${avg.toFixed(1)}`, text };
+  }
+
+  function renderDoyo(){
+    const periods = allDoyoPeriods().reverse(); // 新しい順
+    const listEl = document.getElementById('doyo-list');
+    if(periods.length === 0){
+      listEl.innerHTML = '<p class="hint">まだ土用の期間データがありません。</p>';
+      return;
+    }
+    const now = new Date();
+    let prevAvgCache = {};
+    // 平均を先に全期間分計算（古い順→比較用）
+    const chronological = [...periods].reverse();
+    let runningPrevAvg = null;
+    const avgByIndex = [];
+    chronological.forEach((p) => {
+      const pl = logs.filter(l => { const d = parseDate(l.date); return d >= p.start && d <= p.end; });
+      const avg = pl.length ? pl.reduce((s,l)=>s+l.rating,0)/pl.length : null;
+      avgByIndex.push(avg);
+    });
+
+    listEl.innerHTML = '';
+    periods.forEach((p) => {
+      const chronoIdx = chronological.indexOf(p);
+      const prevAvg = chronoIdx > 0 ? avgByIndex[chronoIdx-1] : null;
+      const periodLogs = logs.filter(l => { const d = parseDate(l.date); return d >= p.start && d <= p.end; });
+      const isCurrent = now >= p.start && now <= p.end;
+      const { statsLine, text } = generateDoyoReflection(p, periodLogs, prevAvg);
+
+      const details = document.createElement('details');
+      details.className = 'doyo-item';
+      details.innerHTML = `
+        <summary>
+          <span>${p.name}${isCurrent ? '<span class="badge-current">進行中</span>' : ''}</span>
+          <span class="dates">${fmtYMD(p.start)}〜${fmtMD(p.end)}</span>
+        </summary>
+        <div class="body">
+          <div class="stats">${statsLine}</div>
+          <div>${text}</div>
+        </div>`;
+      listEl.appendChild(details);
+    });
+  }
+
+  // ---------- 設定 ----------
+  function renderSettings(){
+    document.getElementById('set-duration').value = String(settings.duration);
+    document.getElementById('set-pattern').value = settings.pattern;
+    document.getElementById('set-sound').classList.toggle('on', settings.sound);
+  }
+  document.getElementById('set-duration').addEventListener('change', (e)=>{
+    settings.duration = Number(e.target.value);
+    saveSettings(settings);
+  });
+  document.getElementById('set-pattern').addEventListener('change', (e)=>{
+    settings.pattern = e.target.value;
+    saveSettings(settings);
+  });
+  document.getElementById('set-sound').addEventListener('click', (e)=>{
+    settings.sound = !settings.sound;
+    e.target.classList.toggle('on', settings.sound);
+    saveSettings(settings);
+  });
+  document.getElementById('btn-export').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(logs, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `nagaiki-log-${todayStr()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // ---------- 初期表示 ----------
+  renderHome();
+})();
+</script>
+</body>
+</html>
